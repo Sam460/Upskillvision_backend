@@ -1,5 +1,5 @@
-import os;
-from flask import Flask
+import os
+from flask import Flask, request
 from flask_cors import CORS
 from routes.auth_routes import auth
 from routes.course_routes import courses
@@ -8,17 +8,29 @@ from routes.audit_routes import audit
 
 def create_app():
     app = Flask(__name__)
-    CORS(app, supports_credentials=True, origins=[os.getenv("FRONTEND_URL")])
+
+    # Define allowed origins: local + deployed Vercel frontend
+    allowed_origins = [
+        "http://localhost:5173",
+        os.getenv("FRONTEND_URL", "").rstrip("/")  # e.g., https://your-frontend.vercel.app
+    ]
+
     # Configure CORS
     CORS(app, resources={
         r"/api/*": {
-            "origins": ["http://localhost:5173","https://fullstack-upskil-vision-1-c8giitbmg.vercel.app"],
+            "origins": allowed_origins,
             "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
             "allow_headers": ["Content-Type", "Authorization"],
             "supports_credentials": True
         },
         r"/auth/*": {
-            "origins": ["http://localhost:5173","https://fullstack-upskil-vision-1-c8giitbmg.vercel.app"],
+            "origins": allowed_origins,
+            "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+            "allow_headers": ["Content-Type", "Authorization"],
+            "supports_credentials": True
+        },
+        r"/courses/*": {
+            "origins": allowed_origins,
             "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
             "allow_headers": ["Content-Type", "Authorization"],
             "supports_credentials": True
@@ -32,13 +44,18 @@ def create_app():
 
     @app.after_request
     def after_request(response):
-        response.headers.add('Access-Control-Allow-Origin', 'http://localhost:5173', 'https://fullstack-upskil-vision-1-c8giitbmg.vercel.app')
-        response.headers.add('Access-Control-Allow-Headers', 'Content-Type,Authorization')
-        response.headers.add('Access-Control-Allow-Methods', 'GET,PUT,POST,DELETE,OPTIONS')
-        response.headers.add('Access-Control-Allow-Credentials', 'true')
+        request_origin = request.headers.get("Origin")
+
+        if request_origin in allowed_origins:
+            response.headers["Access-Control-Allow-Origin"] = request_origin
+
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type,Authorization"
+        response.headers["Access-Control-Allow-Methods"] = "GET,PUT,POST,DELETE,OPTIONS"
+        response.headers["Access-Control-Allow-Credentials"] = "true"
         return response
 
     return app
+
 
 app = create_app()
 
